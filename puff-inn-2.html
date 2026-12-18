@@ -832,17 +832,54 @@ function unlockCard(){
 }
 
 let footY=864
+// Map the same physics positions and touches into a width-first portrait view.
+// Story pages use a separate camera so their art and text never stretch.
+let pageView,playView,dialogView,menuView,storyView,readingView,currentView,phone=null
+function useView(v){
+ currentView=v
+ scale=v.s;ox=v.x;oy=v.y;footY=v.foot
+ outW=W/scale;outH=H/scale
+}
 function resize(){
- W=innerWidth;H=innerHeight
+ const vv=window.visualViewport
+ const visible=vv&&abs(vv.scale-1)<.01
+ W=visible?min(innerWidth,vv.width):innerWidth
+ H=visible?min(innerHeight,vv.height):innerHeight
+ if(W<1||H<1)return
  const css=getComputedStyle(document.body),inset=k=>parseFloat(css.getPropertyValue('--'+k))||0
- const l=inset('left'),top=inset('top')+playerOffset(),w=W-l-inset('right'),h=max(120,H-top-inset('bottom'))
+ const l=inset('left'),top=inset('top')+playerOffset(),w=max(1,W-l-inset('right')),h=max(120,H-top-inset('bottom'))
  wide=false
  ratio=min(2.5,devicePixelRatio||1,2800/max(W,H))
- const height=cl(460*h/w,894,950)
- scale=min(w/460,h/height)
- footY=height-40
- ox=l+(w-460*scale)*.5;oy=top+(h-height*scale)*.5
- faces.clear();outW=W/scale;outH=H/scale;canvas.width=round(W*ratio);canvas.height=round(H*ratio)
+ const height=cl(460*h/w,894,950),s=min(w/460,h/height)
+ const view=(s,cy,foot)=>({s,x:l+w*.5-230*s,y:top+h*.5-cy*s,foot})
+ pageView=playView=dialogView=menuView=storyView=readingView=view(s,height/2,height-40)
+ phone=null
+ if(w<=640&&h/w>1.25){
+   // The 424-unit wide playfield gets a narrow, three-unit pearly rim.
+   const zoom=min(w/430,h/648),span=min(h/zoom,980)
+   const small=span<712,caption=span>=811
+   const nav=small?0:cl(62+(span-712)*.08,62,80)
+   const strip=caption?cl(48+(span-811)*.11,48,68):0
+   const bottom=774+nav+strip,upper=bottom-span
+   const avail=244-upper,brand=avail>=207
+   const head=brand?cl(91+(avail-207)*.27,91,115):cl(56+(avail-119)*.17,56,72)
+   const meter=cl(22+(avail-119)*.069,22,33)
+   const roomTop=upper+head+2,roomBottom=244-meter-3
+   phone={small,caption,brand,upper,head,meter,roomTop,roomBottom,roomY:(roomTop+roomBottom)*.5,
+      statusY:774+strip*.5,nav,navY:bottom-nav*.5-1}
+   playView=view(zoom,(bottom+upper)/2,phone.navY)
+   dialogView=view(min(w/424,h/674),402,854)
+   menuView=view(min(w/444,h/734),398,854)
+   const sheet=(minH)=>{
+     const H=cl(460*h/w,minH,958)
+     return view(min(w/460,h/H),H*.5,H-40)
+   }
+   storyView=sheet(734)
+   readingView=sheet(816)
+ }
+ useView(pageView)
+ canvas.style.width=W+'px';canvas.style.height=H+'px'
+ faces.clear();canvas.width=round(W*ratio);canvas.height=round(H*ratio)
 }
 
 function weighted(){
@@ -1055,8 +1092,8 @@ function release(bomb=null){
  let filled=seats(v,set.length)
  if(filled&&starLane===v){
  starBonus=500*min(5,++starStreak)*(bonusTime?2:1);points+=starBonus
- number(v.x,207,'★ +'+nice(starBonus),5,24)
- sparks(v.x,140,5,29,1.23);fx('star')
+ number(v.x,phone?phone.roomY+33:207,'★ +'+nice(starBonus),5,24)
+ sparks(v.x,phone?phone.roomY:140,5,29,1.23);fx('star')
  }
  if(filled){completed+=filled;points+=300*filled;if(v.at===4)vanished.push(v.k)}
  v.glow=.68
@@ -1178,7 +1215,7 @@ function tick(dt,raw=dt){
  for(let a of lanes){a.glow=max(0,a.glow-dt);a.flip=max(0,a.flip-dt)}
  for(let b of burst){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=495*dt;b.life-=dt}
  burst=burst.filter(b=>b.life>0)
- for(let b of flights){b.age+=dt;if(b.age>=b.life){sparks(b.x2,b.y2,b.k,6,.55);lanes.find(l=>l.k===b.k).glow=.32}}
+ for(let b of flights){b.age+=dt;if(b.age>=b.life){sparks(b.x2,phone?phone.roomY:b.y2,b.k,6,.55);lanes.find(l=>l.k===b.k).glow=.32}}
  flights=flights.filter(b=>b.age<b.life)
  for(let b of numbers){if(b.delay>0)b.delay-=dt;else b.life-=dt}
  numbers=numbers.filter(b=>b.life>0)
@@ -1472,16 +1509,17 @@ function icon(x,y,id,k=1,col=white){
 }
 function area(id,x,y,w,h,fn){buttons.push({id,x,y,w,h,fn});return held===id}
 function circle(id,x,y,fn){
- let down=area(id,x,y,58,66,fn)
+ let compact=phone?.small&&currentView===playView
+ let down=area(id,x,y,compact?52:58,compact?54:60,fn)
  const pink=id==='pause'
- push(x,y+(down?3:0))
+ push(x,y+(down?3:0),0,compact?.90:1)
  dot(0,3,23,pink?'#ba3876':'#7445a7','#fff6ee',2)
  dot(0,0,22,linear(-22,22,...(pink?['#ffb4ce','#ff63aa','#f13480']:['#e9b6ff','#b479f6','#8850d4'])),'#fff7da',2.5)
  dot(0,-10,14,'#fff9f338',null,0,6)
- icon(0,0,id,.93,'white');pop()
+ icon(0,0,({album:'cards',day:'map',music:'song'})[id]||id,.93,'white');pop()
 }
 function button(id,x,y,w,h,label,fn,theme='gold',ic='',size=21){
- let down=area(id,x,y,w,max(y===footY?68:58,h+6),fn)
+ let down=area(id,x,y,w,currentView===playView&&y===footY&&phone?phone.nav:max(y===footY?68:58,h+6),fn)
  let colors={gold:['#ffb3d6','#ff65a7','#f12e82','#af2c6a','#fff'],sky:['#a2eeff','#57c4ed','#548bea','#4051a8','#fff'],plum:['#d6adff','#b57af6','#9255dc','#7340b0','#fff'],pink:['#ffb6c6','#ff687a','#f54065','#962755','#fff9df']}[theme]
  push(x,y+(down?4:0),0,down?.985:1)
  roundbox(-w/2,-h/2+4,w,h,h/2,colors[3],white,3)
@@ -1548,7 +1586,103 @@ function roomsHud(){
  heart(29,228,11,linear(217,238,'#fff7a8','#ffad24'),'#fff5ba',1.6)
  txt(bonusTime>0?'雙倍 ×2':'FEVER',75,228,17,bonusTime>0?'#ffffac':'white','#be396f',2.5)
 }
+function phoneRoom(lane,i){
+ const {roomTop,roomBottom,roomY}=phone
+ const k=lane.k,full=lane.at===4,n=lane.rooms[min(3,lane.at)],cap=size(n)
+ const h=roomBottom-roomTop,x=71+i*106,hot=starLane===lane&&!full
+ const tall=h>=80,rad=min(24,h/2)
+ push(x,roomY)
+ if(lane.glow>0)glow(0,0,69,light[k]+'d0')
+ const ends=tall?[42,42,14,14]:[rad,rad,rad,rad]
+ roundbox(-50,1-h/2,100,h,ends,'#ae3f80','#fff7fc',2.4)
+ roundbox(-50,-h/2,100,h,ends,linear(-h/2,h/2,'#fffdef',light[k],pal[k]),hot?'#fff88c':'#fffdf1',hot?3:2.2)
+ const dy=sin(PI*lane.flip/.54)*-3+drift(2.7+i*.08)
+ const cx=tall?0:-26,cy=0,sz=tall?min(30,(h-32)*.52):min(22.4,h*.46)
+ if(tall){
+   roundbox(-46,-h/2+3,92,h-6,[40,40,12,12],null,'#ffbf60',2)
+   for(let dir of [-1,1]){
+     push(0,0,0,dir,1)
+     g.beginPath();g.moveTo(20,5-h/2);g.quadraticCurveTo(25,1,44,7)
+     g.lineTo(44,16-h/2);g.quadraticCurveTo(39,6-h/2,20,5-h/2)
+     paint(pal[k],'#fff9eb',1.5);pop()
+   }
+ }
+ if(full)star(cx,cy,sz*.85,.08,lemon)
+ else face(k,cx,cy+dy,sz,lane.glow>.03?'happy':'idle',.04*drift(2.3+i),0,true)
+ const labelX=tall?0:19,labelY=tall?10-h/2:-min(10,h*.22)
+ if(tall)roundbox(-26,-h/2-1,52,22,11,'#fff9e9','#f4b452',1.6)
+ txt(full?'客滿':n,labelX,labelY+1,tall?17:16,ink,'',0,48)
+ if(!full){
+   const span=tall?85:52,lineY=tall?h/2-12:min(12,h*.23)
+   const step=min(tall?17:13,(span-4)/cap)
+   roundbox(labelX-span/2,lineY-(tall?9:7),span,tall?18:14,8,'#fffbfe')
+   for(let j=0;j<cap;j++){
+     const on=j<lane.fill
+     heart(labelX+(j-(cap-1)/2)*step,lineY,min(tall?6.3:5.4,step*.41),on?sides[k]:'#faebf3',on?sides[k]:'#bb86a6',1)
+   }
+ }
+ if(hot){
+   const sx=tall?33:-41,sy=tall?22-h/2:9-h/2
+   dot(sx,sy,12,'#883b90','#ffdf79',1.7)
+   star(sx,sy,8+drift(7),.1,lemon)
+ }
+ pop()
+}
+function phoneHud(){
+ const {small,brand,upper,head,meter,caption}=phone
+ const y=upper+(brand?head*.328:head*.5),x=small?55:70,w=small?73:98
+ roundbox(x-w/2,y-21,w,44,22,'#c73f76','#fff4e6',2)
+ roundbox(x-w/2,y-22,w,42,21,linear(y-22,y+20,'#fffcf2','#ffdfeb'),'#ffbd66',2)
+ txt(remaining+' 步',x,y,small?22:24,berry,'',0,w-9)
+ const cross=mode==='daily'
+ const shortTitle=cross?'每日挑戰':'第 '+roundNo+' 關'
+ const centre=small?139:226
+ if(brand){
+   logo(224,y,cl(head*2.14,185,207))
+   const row=upper+head-17
+   roundbox(20,row-15,420,30,15,'#fffcf5f7','#ffbd73',1.8)
+   star(40,row,9)
+   txt(nice(displayScore)+' 分',100,row+1,18,berry,'',0,98)
+   txt(stageTitle(),232,row+1,17,plum,'',0,143)
+   txt(chapters[seasonNo-1].place,371,row+1,17,berry,'',0,119)
+   for(let j of [158,307])ln(j,row-8,j,row+8,'#efbad0',1.7)
+ }else{
+   const bw=small?83:198
+   roundbox(centre-bw/2,y-22,bw,45,small?14:22,'#fffbf7f5','#fff8df',2)
+   if(!small){
+     for(let d of [-1,1]){
+       star(centre+d*78,y,10,.16*d,lemon)
+       gleam(centre+d*65,y+9,3,'#ff98bf')
+     }
+   }
+   txt(small?shortTitle:stageTitle(),centre,y-9,small?15.5:17,plum,'',0,small?bw-9:129)
+   if(!caption&&chain.length)txt(hole?'同色全清！':'連 '+chain.length+' 個',centre,y+10,small?16:19,berry,'',0,bw-7)
+   else txt(nice(displayScore)+' 分',centre,y+10,small?16:19,berry,'',0,small?bw-7:123)
+ }
+ if(small){
+   circle('album',210,y,()=>openAlbum())
+   circle(cross?'day':'map',262,y,cross?modeSwitch:enterMap)
+   circle('music',314,y,()=>panel('music'))
+ }
+ circle(saved.muted?'mute':'sound',small?366:354,y,toggleMute)
+ circle('pause',small?418:413,y,pause)
+ for(let i=0;i<4;i++)phoneRoom(lanes[i],i)
+ const mid=244-meter*.5,rush=bonusTime>0
+ roundbox(15,244-meter,430,meter,11,linear(244-meter,244,'#ff9dcc','#ed3488'),'#fff8ce',1.8)
+ const pct=cl(rush?bonusTime/feverDuration():charge/19),barH=min(16,meter-9)
+ heart(33,mid,8,lemon,'#fff6cf',1.2)
+ txt(rush?'×2 餘 '+bonusTime+' 步':'FEVER',79,mid+1,16.5,rush?'#fff9ac':white,'#ae256e',2,72)
+ roundbox(122,mid-barH/2,310,barH,9,'#9f427e','#fff6ec',1.6)
+ if(pct>0){
+   const u=max(9,306*pct)
+   roundbox(124,mid-barH/2+1.5,u,barH-3,8,linear(mid-8,mid+8,'#fffce3',rush?'#ffb739':'#99fff8','#ffea65'))
+   gleam(124+u,mid,6+drift(6))
+ }
+ questRibbon()
+}
+
 function hud(){
+   if(phone)return phoneHud()
    logo(225,35,218)
    roundbox(13,19,93,43,21.5,'#c13977','#fff9d4',2.4)
    roundbox(14,17,91,42,21,linear(17,59,'#fffdf1','#ffe4ed'),'#ffbc5d',2)
@@ -1576,11 +1710,16 @@ function frost(x,y,tilt){
 }
 function tray(){
  let rush=bonusTime>0
+ if(phone){
+   roundbox(14,230,432,542,[8,8,50,50],linear(235,770,rush?'#fff6ac':'#fff8eb',rush?'#ff7ca3':'#ffa7c4','#ffe894'),'#fff4de',1.7)
+   roundbox(17,233,426,536,[9,9,47,47],linear(244,769,...(rush?['#873fa0','#bb3e86','#a53385']:chapters[seasonNo-1].board)),'#fff2d0',1.8)
+ }else{
  let gr=linear(242,780,...(rush?['#fff287','#ff5b8a','#ffdc73','#fe977e']:['#ff92c4','#ffe8ee','#ff7cb3','#ff4b9e','#fff4d3']))
  roundbox(6,235,448,548,[14,14,56,56],'#b34582','#bd5491aa',2)
  roundbox(6,231,448,548,[16,16,56,56],gr,'#fffbeb',3)
  roundbox(13,237,434,535,[14,14,52,52],'#ffcf65','#fff5c3',2)
  roundbox(16,240,428,530,[10,10,49,49],linear(240,770,...(rush?['#873fa0','#bb3e86','#a53385']:chapters[seasonNo-1].board)),rush?lemon:'#9e5c98',2)
+ }
  push()
  roundbox(17,241,426,529,[11,11,48,48],'#5229810a');g.clip()
 
@@ -1627,6 +1766,7 @@ function tray(){
  pop()
  }
  pop()
+ if(phone)return
  for(let j of [-1,1]){
  push(230,241,0,j,1)
  path('M218 19V456Q218 511 187 524',null,'#fff7f583',2.5)
@@ -1846,7 +1986,7 @@ function effects(){
  pop()
  }
  for(let a of flights)if(a.age>=0){
- let u=a.age/a.life,e=u*u*(3-2*u),x=mix(a.x,a.x2,e)+sin(u*PI)*a.bend,y=mix(a.y,a.y2,e)-55*sin(u*PI)
+ let u=a.age/a.life,e=u*u*(3-2*u),x=mix(a.x,a.x2,e)+sin(u*PI)*a.bend,y=mix(a.y,phone?phone.roomY:a.y2,e)-55*sin(u*PI)
  glow(x,y,37,light[a.k]+'be')
  face(a.k,x,y,29-u*18,'happy',sin(u*6)*.42)
  }
@@ -1856,12 +1996,19 @@ function effects(){
  g.globalAlpha=cl(u*3);txt(n.txt,0,0,n.z,light[n.k],ink,5,283)
  pop()
  }
- const mid=(786+footY-37)*.5
+ const mid=phone?phone.statusY:(786+footY-37)*.5
  const story=mode==='open'&&roundNo<=30
  let status=chain.length?(hole?'同色全清！':'已連 '+chain.length+' 個'):(bonusTime>0?'FEVER　雙倍得分　還有 '+bonusTime+' 步':
   story?tales[roundNo-1][0]:mode==='daily'?'每日挑戰　·　最佳 '+nice(max(prevBest,score))+' 分':'高手挑戰　·　'+nice(score)+' 分')
  if(msgTime>0&&!chain.length)status=message
  if(!saveOK)status='無法儲存，請檢查瀏覽器設定'
+ if(phone&&!phone.caption){
+   if(!saveOK||msgTime>0&&!chain.length){
+     const y=244-phone.meter*.5
+     roundbox(118,244-phone.meter+1,325,phone.meter-2,10,'#fff9fa')
+     txt(status,280,y+1,16.5,berry,'',0,312)
+   }
+ }else{
  roundbox(17,mid-19,427,40,20,'#fff9f4','#f7b966',2.5)
  tinyStar(44,mid-2+drift(2),21,true,-.15)
  if(story&&saveOK&&!chain.length&&!bonusTime&&!msgTime){
@@ -1869,15 +2016,18 @@ function effects(){
    roundbox(337,mid-13,98,28,14,'#8b4a9d')
    littleSteps(386,mid,(roundNo-1)%5,73)
  }else txt(status,246,mid+2,18.8,!saveOK||bonusTime>0||msgTime>0?berry:plum,'',0,356)
+ }
+ if(phone?.small)return
  const cross=mode==='daily'
  for(let i=0;i<3;i++){
-   const x=[75,230,385][i],w=[128,159,128][i]
+   const x=(phone?[80,230,380]:[75,230,385])[i],w=(phone?[120,161,120]:[128,159,128])[i]
    const key=['album',cross?'day':'map','music'][i],opts=[
      ['卡冊 '+saved.cards.length,()=>openAlbum(),'plum'],
      [cross?'返回闖關':'星願地圖',cross?modeSwitch:enterMap,'gold'],
      ['音樂盒',()=>panel('music'),'sky']
    ][i]
-   button(key,x,footY,w,i===1?60:53,opts[0],opts[1],opts[2],['cards','map','song'][i],i===1?20:18)
+   const bh=phone?min(phone.nav-13,i===1?59:54):i===1?60:53
+   button(key,x,footY,w,bh,opts[0],opts[1],opts[2],['cards','map','song'][i],i===1?20:18)
  }
 }
 
@@ -1891,7 +2041,7 @@ function questRibbon(){
    const done=v>=need
    const w=n===0?248:n===1?(i===0?156:239):[120,145,127][i]
    const x=n===0?230:n===1?(i===0?107:313):[87,228,372][i]
-   push(x,271)
+   push(x,phone?267:271)
    roundbox(-w/2,-18,w,36,18,done?'#e2ffeb':'#fff3fb',done?'#8af5b6':'#ffd687',2)
    const actor=key==='target'||key==='ten', offset=actor?18:0
    if(actor)face(targetK,-w/2+20,0,17)
@@ -1905,7 +2055,7 @@ function questRibbon(){
  }
  if(!n){
     for(let dir of [-1,1]){
-      push(230,270,0,dir,1)
+      push(230,phone?266:270,0,dir,1)
       path('M123 -2Q167 28 215 -13',null,'#ffe5b7',1.5)
       for(let j=1;j<9;j++){let v=j/9;dot(123+92*v,-2+60*v-71*v*v,2.4,'#fff6dc')}
       star(168,12,8,.15*sin(t));pop()
@@ -2647,7 +2797,7 @@ function backToGames(){
 }
 function topBanner(){
  circle('games',38,41,backToGames)
- logo(230,71,304)
+ logo(230,71+min(0,storyHeight()-894)*.109,304)
  circle(saved.muted?'mute':'sound',422,41,toggleMute)
 }
 function starRain(scatter=false){
@@ -2688,24 +2838,25 @@ function rainbowBridge(p){
  pop()
 }
 function openingScene(end=false){
- const h=storyHeight(),d=h-894
+ const h=storyHeight(),d=h-894,short=min(0,d)
  const ago=t-viewAt,walk=gentle?.matches?1:silky((ago-.25)/2.8)
  sceneBG(night);starRain(end)
- if(end)rainbowBridge(walk)
+ if(end){push(0,short*.68);rainbowBridge(walk);pop()}
  topBanner()
- starTitle(end?'小星回家了！':'小星的回家路',162,44)
+ starTitle(end?'小星回家了！':'小星的回家路',162+short*.17,44)
+ const heroY=409+d*.38+short*.37
  if(!end){
-   glow(153,407,182,'#fff7d6d8')
-   floatingRole(0,152,409+d*.38,309,-.09)
-   tinyStar(330,433+d*.35+drift(2.35)*8,60,false,.15*drift(2))
-   twinkles(32,338,367,140,13)
+   glow(153,heroY,182,'#fff7d6d8')
+   floatingRole(0,152,heroY,309+short*.59,-.09)
+   tinyStar(330,heroY+23+drift(2.35)*8,60+short*.055,false,.15*drift(2))
+   twinkles(32,heroY-71,367,140,13)
  }else{
-   floatingRole(25,126,439+d*.35,242,-.06)
-   tinyStar(362,385+d*.35,64,true,-.09)
-   tinyStar(211+walk*67,456+d*.35-sin(walk*PI)*122-35*walk+drift(3)*6,43,true,-.3+.56*walk)
-   for(let n=0;n<6;n++)lantern(85+58*n,525+d*.46+5*drift(3+n*.3),22,n,true)
+   floatingRole(25,126,heroY+30+short*.12,242+short*.67,-.06)
+   tinyStar(362,heroY-24+drift(3.1)*8,64+short*.091,true,-.09)
+   tinyStar(211+walk*67,heroY+47-sin(walk*PI)*(122+short*.31)-35*walk,43+short*.06,true,.3-.56*walk)
+   for(let n=0;n<6;n++)lantern(85+58*n,525+d*.46+short*.51+5*drift(3+n*.3),22,n,true)
  }
- const lines=end?finale:prologue,center=648+d*.55
+ const lines=end?finale:prologue,center=648+d*.55+short*.45
  paper(230,center,412,end?163:188)
  plaque(230,center-(end?80:92),195,end?'星願旅店大結局':'星願旅店 · 序章')
  for(let i=0;i<lines.length;i++)txt(lines[i],230,center+10+(i-(lines.length-1)*.5)*32,21,lineTint(i,i===lines.length-1?berry:plum),'',0,367)
@@ -2734,7 +2885,8 @@ function trail(a,b,lit,index){
 function mapNode(n,x,y){
  const done=progressStory(),col=chapters[n],taken=cl(done-5*n,0,5)
  const open=done>=5*n,now=open&&taken<5,lit=taken===5
- const heldHere=area('island'+(n+1),x,y-37,181,148,()=>mapTarget(n))
+ const top=max(y-111,n===5?155:n===4?151:0)
+ const heldHere=area('island'+(n+1),x,(y+37+top)/2,181,y+37-top,()=>mapTarget(n))
  push(x,y+(heldHere?4:0),0,heldHere?.95:1)
  const fill=now?['#ff96bc','#ea337d','#bf1d62']:lit?['#9961c9','#6641ad','#472589']:['#918abd','#635d93','#51457a']
  if(now){
@@ -2782,7 +2934,7 @@ function mapScene(){
    roundbox(226,h*.811-19,219,42,21,'#643488df','#fff6e7',2.3)
    txt(text,335,h*.811+2,17,white,'',0,204)
  }
- const bottom=h-70
+ const bottom=h-70-min(0,h-860)*.105
  const label=sceneBack==='over'?'再試第 '+roundNo+' 關':sceneBack==='play'?'繼續第 '+roundNo+' 關':done===30?(roundNo===30&&!saved.finished?'點亮彩虹橋':'高手挑戰'):'第 '+chapterLv()+' 關　出發'
  pinkAction('journey',230,bottom,231,label,leaveMap,21)
  for(let k=0;k<2;k++){
@@ -2802,18 +2954,18 @@ function mapScene(){
 }
 function storyPage(){
  sceneBG(night);twinkles(0,0,460,650,39)
- const h=storyHeight(),offset=(h-894)/2,i=pageNo-1
+ const h=storyHeight(),short=min(0,h-894),offset=(h-894)/2+short*.33,i=pageNo-1
  const lines=i<0?prologue:tales[i]
  starTitle('星願故事書',74,37)
  const n=getSeason(pageNo)
  if(pageNo){
    txt('第 '+pageNo+' 關　·　'+chapters[n-1].place,230,132,21,white,'#6e387e',3)
    glow(230,310,212,'#fff7cfdc')
-   floatingRole(i,225,308+offset,296)
+   floatingRole(i,225,308+offset-short*.35,296+short*.85)
    tinyStar(357,370+offset+drift(3)*5,39,true,.2)
  }else{
    txt('序章　·　小星的回家路',230,132,21,white,'#673376',3)
-   floatingRole(0,163,308+offset,290)
+   floatingRole(0,163,308+offset-short*.35,290+short*.85)
    tinyStar(324,320+offset+drift(3)*5,58,false)
  }
  paper(230,554+offset,413,206)
@@ -2827,24 +2979,24 @@ function storyPage(){
  pinkAction('backMap',230,h-86,285,'回到地圖',enterMap,23)
 }
 function chapterResult(){
- const h=storyHeight(),d=(h-894)*.55,lv=roundNo,k=lv-1,idx=floor(k/5),last=lv%5===0
+ const h=storyHeight(),short=min(0,h-894),d=(h-894)*.55+short*.45,lv=roundNo,k=lv-1,idx=floor(k/5),last=lv%5===0
  const u=gentle?.matches?1:silky((t-closedAt)/.46),lines=tales[k]
  sceneBG(night)
  g.fillStyle='#3b1b696a';g.fillRect(-outW,-outH,outW*3,outH*3)
  twinkles(0,36,460,566,36)
- starTitle(last?chapters[idx].gem+'星燈亮了！':'找到星光了！',72,39)
- txt(chapters[idx].place+'　·　第 '+lv+' 關',230,132,20,white,'#552a7a',3)
+ starTitle(last?chapters[idx].gem+'星燈亮了！':'找到星光了！',72+short*.33,39)
+ txt(chapters[idx].place+'　·　第 '+lv+' 關',230,132+short*.37,20,white,'#552a7a',3)
  glow(230,317,255,chapters[idx].soft+'ed')
- push(230,318+d*.6,.24*(1-u),.63+.37*u)
+ push(230,318+d*.6,.24*(1-u),(.63+.37*u)*(1+short*.0024))
  for(let j=0;j<15;j++){
   let v=j*TAU/15+t*.33,rr=154+19*sin(t*2+j)
   gleam(rr*cos(v),rr*sin(v),6+3*sin(t*4+j),j%3?'#fffceb':lemon,v)
  }
  drawCard(k,0,0,193)
  pop()
- if(u>=.8)area('prize',230,318+d*.6,206,265,()=>openAlbum(k))
+ if(u>=.8)area('prize',230,318+d*.6,206,265*(1+short*.0024),()=>openAlbum(k))
  if(last)lantern(359,281+d*.6+drift(3)*6,44,idx,true)
- tinyStar(89,394+d*.6+drift(3)*7,39,true,-.18)
+ tinyStar(89,394+d*.6+short*.34+drift(3)*7,39,true,-.18)
  let y=565+d
  paper(230,y,415,155)
  plaque(230,y-77,190,'第 '+(idx+1)+' 季　'+(k%5+1)+' / 5')
@@ -2864,10 +3016,17 @@ function narrativeScene(){
  else if(screen==='intro'||screen==='ending')openingScene(screen==='ending')
  else if(screen==='cleared'&&mode==='open'&&roundNo<=30)chapterResult()
  else return false
- if(screen!==phase){buttons=[];over()}
+ if(screen!==phase){buttons=[];drawView(overlayView());over()}
  return true
 }
 
+function drawView(view){
+ useView(view)
+ g.setTransform(ratio*scale,0,0,ratio*scale,ratio*ox,ratio*oy)
+}
+function overlayView(){
+ return ['album','detail','music'].includes(phase)?menuView:dialogView
+}
 function frame(now){
  requestAnimationFrame(frame)
  if(document.hidden){last=0;return}
@@ -2879,17 +3038,20 @@ function frame(now){
  g.setTransform(ratio,0,0,ratio,0,0);g.lineJoin=g.lineCap='round'
  if(scenePhase(activeScreen())||activeScreen()==='cleared'&&mode==='open'&&roundNo<=30){
    if(spell&&!isCasting())endMagic()
-   g.setTransform(ratio*scale,0,0,ratio*scale,ratio*ox,ratio*oy)
+   const reading=['book','cleared'].includes(activeScreen())
+   drawView(isCasting()?pageView:reading?readingView:storyView)
    if(isCasting())magicScene()
    else narrativeScene()
    return
  }
  backdrop()
- g.setTransform(ratio*scale,0,0,ratio*scale,ratio*ox,ratio*oy)
- let sk=shake*8
+ drawView(playView)
+ let sk=shake*(phone?3:8)
  push(sk*sin(t*102),sk*cos(t*114))
  tray();burstWave();hud();effects();pop()
  if(screenFlash>0){g.fillStyle='rgba(255,235,181,'+screenFlash*.72+')';g.fillRect(-outW,-outH,outW*3,outH*3)}
+ if(isCasting())drawView(pageView)
+ else if(!['ready','play'].includes(phase))drawView(overlayView())
  if(isCasting()){buttons=[];magicScene()}
  else{
    if(spell)endMagic()
@@ -2945,6 +3107,7 @@ canvas.addEventListener('pointerup',e=>{unlocked=true;up(e);pageAudio()})
 canvas.addEventListener('pointercancel',cancel)
 canvas.oncontextmenu=e=>e.preventDefault()
 addEventListener('resize',resize)
+window.visualViewport?.addEventListener('resize',resize)
 addEventListener('keydown',e=>{
  if(e.repeat)return
  sound.unlock()
