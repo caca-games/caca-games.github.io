@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff6ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Caca 遊戲樂園</title>
+<link rel="icon" href="heartsping.webp">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:ui-rounded,"PingFang HK","Microsoft JhengHei",system-ui,sans-serif;color:#4e315c;background:radial-gradient(ellipse at 92% 10%,#ffe0eb,transparent 53%),radial-gradient(ellipse at 12% 70%,#e5dcff,transparent 52%),linear-gradient(#fff9eb,#fff4fa);min-height:100svh}
+a,button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a{text-decoration:none;color:inherit}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+main{width:min(100%,510px);margin:0 auto;padding:max(19px,env(safe-area-inset-top)) 19px max(26px,env(safe-area-inset-bottom))}
+header,.line,.stats,.row{display:flex;align-items:center;justify-content:space-between}
+header{height:58px;margin-bottom:21px}
+h1,h2,p{margin:0}
+h1{display:flex;align-items:center;gap:10px;font-weight:900;font-size:clamp(19px,5.7vw,25px);letter-spacing:.01em}
+h1 span{display:block;font-size:10px;color:#a24e84;letter-spacing:.22em;margin-top:3px}
+#help,dialog button{width:44px;height:44px;border-radius:50%;background:#ffffffcc;border:2px solid #fff;color:#7e519b;box-shadow:0 3px 0 #e8ccdf;font-weight:900;font-size:21px}
+.mark{width:49px;height:47px;transform:rotate(-9deg);filter:drop-shadow(0 3px 0 #ffcfdc)}
+.game{display:block;background:#fffefa;border:4px solid #fff;border-radius:31px;box-shadow:0 6px 0 #e7cce1,0 17px 32px -12px #83558f4f;overflow:hidden;transition:transform .16s}
+.game:active{transform:translateY(3px) scale(.992)}
+.cover{height:clamp(195px,34svh,332px);position:relative;background:#d5cbff url(palace.webp) center 40%/cover;isolation:isolate;overflow:hidden}
+.cover:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 52% 62%,#fff6bcde,transparent 60%)}
+.cover:after{content:"";position:absolute;bottom:-19px;left:-5%;width:110%;height:35px;background:#fffefa;border-radius:50%}
+.cover img{position:absolute;object-fit:contain;filter:drop-shadow(0 6px 5px #88205944);pointer-events:none}
+.cover .title{width:54%;height:27%;top:3%;left:23%;z-index:2}
+.actor{animation:float 4.8s ease-in-out infinite alternate}
+.actor.one{height:76%;left:20%;width:60%;bottom:-1%;z-index:1}
+.actor.two{bottom:6%;width:34%;height:49%;left:0;animation-delay:-3.2s;rotate:-12deg}
+.actor.three{bottom:7%;width:34%;height:50%;right:0;animation-delay:-1.5s;rotate:13deg}
+@keyframes float{to{translate:0 -7px}}
+@media(prefers-reduced-motion:reduce){.actor{animation:none}}
+.copy{padding:8px clamp(15px,5vw,25px) 20px}
+h2{font-weight:900;font-size:clamp(24px,7vw,32px);letter-spacing:.01em}
+.tag{background:#ffedf7;color:#a73673;font-size:13px;font-weight:800;border-radius:16px;padding:6px 12px}
+.desc{font-size:15px;line-height:1.55;margin:7px 0 19px;color:#75587c;font-weight:550}
+.stats{font-size:14px;font-weight:760;gap:6px;flex-wrap:wrap}
+.stats span{display:flex;align-items:center;gap:6px}
+.stats svg{width:21px;height:21px}
+strong{font-variant-numeric:tabular-nums}
+.meter{position:relative;display:flex;gap:4px;margin:10px 0 22px}
+.meter i{position:relative;height:10px;flex:1;border-radius:10px;background:#eee4f2;box-shadow:inset 0 1px 2px #67285619;overflow:hidden}
+.meter i:before{content:"";display:block;height:100%;width:var(--fill,0%);border-radius:10px;background:linear-gradient(90deg,#ffa153,#ff6994)}
+.play{display:flex;align-items:center;justify-content:center;gap:11px;height:56px;background:linear-gradient(#ff88b1,#ec3478);border:2px solid #fff1fc;color:#fff;box-shadow:inset 0 2px 1px #ffb4d5,0 4px 0 #ba2664,0 7px 15px #ee658344;border-radius:29px;font-size:21px;font-weight:900;letter-spacing:.08em;text-shadow:0 2px #b02761}
+.play svg{width:22px;fill:currentColor}
+footer{margin:23px auto 0;text-align:center;font-size:13px;color:#775d80;font-weight:600}
+dialog{max-width:min(88vw,410px);border:3px solid white;background:#fffafa;border-radius:26px;color:#4e315c;padding:23px;box-shadow:0 11px 40px #4b25555e}
+dialog::backdrop{background:#361a52aa}
+dialog h2{font-size:22px}
+dialog p{line-height:1.7;margin-top:14px}
+dialog button{flex-shrink:0}
+@media(max-height:660px){header{margin-bottom:10px;height:47px}.desc{margin:5px 0 11px}.meter{margin:9px 0 13px}.play{height:48px}footer{margin-top:17px}}
+</style></head>
+<body><main>
+<header>
+<h1><svg class="mark" viewBox="0 0 60 56" aria-hidden="true"><path fill="#fc5b8b" stroke="#fff" stroke-width="3" d="M30 51C-15 24 6 -4 23 8L30 14 37 8C54 -4 75 24 30 51Z"/><path fill="#ffe185" stroke="white" stroke-width="2" stroke-linejoin="round" d="M30 13L34 22 44 23 37 30 39 40 30 35 21 40 23 30 16 23 26 22Z"/></svg><div>Caca 遊戲樂園<span>CACA'S ARCADE</span></div></h1>
+<button id="help" aria-label="遊戲說明">?</button>
+</header>
+<section id="library" aria-label="遊戲集">
+<a href="puff-inn-2.html" class="game" aria-label="玩泡泡旅店 2">
+<div class="cover"><img class="title" alt="Teenieping" src="title.webp"><img class="actor two" alt="" src="gogoping.webp"><img class="actor three" alt="" src="star-heartsping.webp"><img class="actor one" alt="" src="heartsping.webp"></div>
+<div class="copy">
+<div class="line"><h2>泡泡旅店 2</h2><span class="tag">連線冒險</span></div>
+<p class="desc">點亮六盞星燈，陪小星行過彩虹橋返屋企！</p>
+<div class="stats">
+<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L15.5 8.2 22 9.5 17.2 14.5 18.3 21.5 12 18.3 5.7 21.5 6.8 14.5 2 9.5 8.5 8.2Z" fill="#ffdc62" stroke="#ee952a" stroke-width="1.6" stroke-linejoin="round"/></svg>過關 <strong id="level">0 / 30</strong></span>
+<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" rx="3" width="13" height="18" fill="#dec0ff" stroke="#9665da" transform="rotate(-12 9 13)"/><rect x="8" y="2" rx="3" width="14" height="19" fill="#ee82ae" stroke="#c24181" transform="rotate(9 15 11)"/><path fill="#fff" d="M15 15C6 9 13 6 15 9Q18 6 19 9T15 15Z"/></svg>角色卡 <strong id="cards">0 / 36</strong></span>
+</div>
+<div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4Q4 -1 9 2L21 10Q24 12 21 14L9 22Q4 25 4 20Z"/></svg><span id="action">開始遊戲</span></div></div>
+</a>
+</section>
+<footer id="saved">遊戲進度會儲存在這個瀏覽器</footer>
+<dialog id="info" aria-labelledby="info-title">
+<div class="row"><h2 id="info-title">遊戲樂園</h2><button aria-label="關閉" id="close">×</button></div>
+<p>點一下遊戲封面就可以玩。用手機直向玩，慢慢諗，唔使同時間鬥快。</p>
+<p>想揀另一款遊戲？喺《泡泡旅店 2》撳暫停，再撳「遊戲集」。</p>
+<p>進度只會留喺呢個瀏覽器。轉手機、用私人瀏覽，或者清除網站資料，都可能睇唔返之前嘅進度。</p>
+</dialog>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+get('help').onclick=()=>get('info').showModal()
+get('close').onclick=()=>get('info').close()
+function update(){
+  try{
+    const save=JSON.parse(localStorage.getItem('star-inn-season-v1')||'null')
+    const progress=Math.max(0,Math.min(30,(Number(save?.level)||1)-1))
+    get('level').textContent=progress+' / 30'
+    get('cards').textContent=(Array.isArray(save?.cards)?Math.min(36,save.cards.length):0)+' / 36'
+    get('action').textContent=save?.slots?.open?'繼續遊戲':'開始遊戲'
+    document.querySelectorAll('.meter i').forEach((el,i)=>el.style.setProperty('--fill',Math.min(100,Math.max(0,progress-i*5)*20)+'%'))
+  }catch{get('saved').textContent='暫時無法讀取進度'}
+}
+addEventListener('pageshow',update)
+addEventListener('storage',update)
+update()
+</script></body></html>
